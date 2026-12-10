@@ -1,0 +1,5 @@
+let s3_buckets = Resources.*[ Type == "AWS::S3::Bucket" ]
+
+rule s3_versioning_enabled when %s3_buckets !empty {
+    %s3_buckets.Properties.VersioningConfiguration.Status == "Enabled"
+}
