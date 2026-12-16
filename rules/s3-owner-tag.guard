@@ -1,0 +1,11 @@
+let s3_buckets = Resources.*[ Type == "AWS::S3::Bucket" ]
+
+rule s3_owner_tag_nonempty when %s3_buckets !empty {
+    %s3_buckets {
+        let owner_tags = Properties.Tags[ Key == "Owner" ]
+        %owner_tags !empty
+        %owner_tags {
+            Value == /.+/ OR Value.Ref == "Owner"
+        }
+    }
+}

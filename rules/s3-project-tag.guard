@@ -1,0 +1,10 @@
+let s3_buckets = Resources.*[ Type == "AWS::S3::Bucket" ]
+
+rule s3_project_tag_nonempty when %s3_buckets !empty {
+    %s3_buckets {
+        let project_tags = Properties.Tags[ Key == "Project" ]
+        %project_tags !empty
+        %project_tags.Value exists
+        %project_tags.Value != ""
+    }
+}
