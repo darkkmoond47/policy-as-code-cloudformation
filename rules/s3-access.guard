@@ -1,0 +1,12 @@
+let s3_buckets = Resources.*[ Type == "AWS::S3::Bucket" ]
+
+rule s3_public_access_block_enabled when %s3_buckets !empty {
+    %s3_buckets.Properties.PublicAccessBlockConfiguration.BlockPublicAcls == true
+    %s3_buckets.Properties.PublicAccessBlockConfiguration.IgnorePublicAcls == true
+    %s3_buckets.Properties.PublicAccessBlockConfiguration.BlockPublicPolicy == true
+    %s3_buckets.Properties.PublicAccessBlockConfiguration.RestrictPublicBuckets == true
+}
+
+rule s3_bucket_owner_enforced when %s3_buckets !empty {
+    %s3_buckets.Properties.OwnershipControls.Rules[*].ObjectOwnership == "BucketOwnerEnforced"
+}
