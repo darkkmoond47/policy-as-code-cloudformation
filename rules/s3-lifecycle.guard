@@ -1,0 +1,21 @@
+let s3_buckets = Resources.*[ Type == "AWS::S3::Bucket" ]
+
+rule s3_abort_incomplete_uploads_enabled when %s3_buckets !empty {
+    %s3_buckets {
+        let matching_rules = Properties.LifecycleConfiguration.Rules[
+            Status == "Enabled"
+            AbortIncompleteMultipartUpload.DaysAfterInitiation >= 1
+        ]
+        %matching_rules !empty
+    }
+}
+
+rule s3_expire_noncurrent_versions_enabled when %s3_buckets !empty {
+    %s3_buckets {
+        let matching_rules = Properties.LifecycleConfiguration.Rules[
+            Status == "Enabled"
+            NoncurrentVersionExpiration.NoncurrentDays >= 1
+        ]
+        %matching_rules !empty
+    }
+}

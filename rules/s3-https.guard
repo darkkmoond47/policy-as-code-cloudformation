@@ -1,0 +1,16 @@
+let demo_bucket_policies = Resources.*[
+    Type == "AWS::S3::BucketPolicy"
+    Properties.Bucket.Ref == "DemoBucket"
+]
+
+rule s3_demo_bucket_deny_insecure_transport when Resources.DemoBucket.Type == "AWS::S3::Bucket" {
+    let deny_http_statements = %demo_bucket_policies.Properties.PolicyDocument.Statement[
+        Effect == "Deny"
+        Principal == "*"
+        Action == "s3:*"
+        Condition.Bool."aws:SecureTransport" == "false"
+        Resource[ "Fn::Sub" == '${DemoBucket.Arn}' ] !empty
+        Resource[ "Fn::Sub" == '${DemoBucket.Arn}/*' ] !empty
+    ]
+    %deny_http_statements !empty
+}
