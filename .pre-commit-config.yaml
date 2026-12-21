@@ -1,0 +1,20 @@
+repos:
+  - repo: local
+    hooks:
+      - id: cfn-lint
+        name: cfn-lint
+        entry: cfn-lint
+        language: system
+        files: '^templates/s3-week2-compliant\.yaml$'
+
+      - id: cfn-guard
+        name: cfn-guard
+        entry: cfn-guard validate --rules rules/ --data
+        language: system
+        files: '^templates/s3-week2-compliant\.yaml$'
+
+      - id: checkov
+        name: Checkov (CKV_AWS_53)
+        entry: checkov --framework cloudformation --check CKV_AWS_53 --compact --skip-download -f
+        language: system
+        files: '^templates/s3-week2-compliant\.yaml$'
