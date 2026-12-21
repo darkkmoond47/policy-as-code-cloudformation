@@ -1,0 +1,86 @@
+name: CloudFormation checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install validation tools
+        run: |
+          python -m pip install cfn-lint==1.62.0 checkov==3.4.15
+
+          guard_dir=$(mktemp -d)
+          curl --fail --silent --show-error --location \
+            https://github.com/aws-cloudformation/cloudformation-guard/releases/download/3.4.0/cfn-guard-v3-x86_64-ubuntu-latest.tar.gz \
+            --output "$guard_dir/cfn-guard.tar.gz"
+          tar -xzf "$guard_dir/cfn-guard.tar.gz" -C "$guard_dir"
+          guard_bin=$(find "$guard_dir" -type f -name cfn-guard -print -quit)
+          test -x "$guard_bin"
+          dirname "$guard_bin" >> "$GITHUB_PATH"
+
+      - name: Show tool versions
+        run: |
+          cfn-lint --version
+          cfn-guard --version
+          checkov --version
+
+      - name: Validate the Week 2 baseline
+        run: |
+          template=templates/s3-week2-compliant.yaml
+
+          cfn-lint "$template"
+          cfn-guard validate --rules rules/ --data "$template" --show-summary all
+          checkov -f "$template" --framework cloudformation \
+            --check CKV_AWS_53 --compact --skip-download
+
+      - name: Verify expected failures
+        shell: bash
+        run: |
+          expect_failure() {
+            local expected_code=$1
+            local expected_pattern=$2
+            shift 2
+            local output
+            local actual_code=0
+
+            output=$("$@" 2>&1) || actual_code=$?
+            printf '%s\n' "$output"
+
+            if [[ "$actual_code" -ne "$expected_code" ]] ||
+               ! grep -Eq -- "$expected_pattern" <<< "$output"; then
+              echo "Expected exit code $expected_code and output matching $expected_pattern"
+              echo "Actual exit code: $actual_code"
+              return 1
+            fi
+
+            echo "Expected failure confirmed"
+          }
+
+          expect_failure 2 'E3002' \
+            cfn-lint fixtures/invalid/s3-invalid-property.yaml
+
+          fixture=fixtures/noncompliant/s3-public-access-violation.yaml
+
+          expect_failure 19 's3_public_access_block_enabled[[:space:]]+FAIL' \
+            cfn-guard validate --rules rules/s3-access.guard \
+              --data "$fixture" --show-summary all
+
+          expect_failure 1 'FAILED for resource: AWS::S3::Bucket\.DemoBucket' \
+            checkov -f "$fixture" --framework cloudformation \
+              --check CKV_AWS_53 --compact --skip-download
